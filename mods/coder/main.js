@@ -1,9 +1,12 @@
-// The Coder workspace panel for the Herdr app: one mod, two roles
-// (research.md R1; contracts/herdr-surface.md, "Roles").
+// The Coder workspace panel for the Herdr app: one mod, three roles, told apart by `props()`
+// (model.js, `copyRole`).
 //
-//  - The LAUNCHER is the 1x1 popup that mod.json describes, which the shortcut opens
+//  - The LAUNCHER is the 2x2 popup that mod.json describes, which the shortcut opens
 //    (`mod.open:coder`). It opens the panel's window, or closes it when it is open, and goes away.
 //  - The PANEL is that window: everything the person sees.
+//  - CODE SERVER is one press of the Code Server key: a 2x2 window that the key's own launcher
+//    (the mod beside this one) opens. It draws nothing, does the press (key.js), says why if it
+//    could not open the pane's folder, and closes itself.
 //
 // What to show and what to do is decided in model.js; every call to Coder is in coder.js; the
 // elements are in ui.js. This file holds the state, the timer, the keys and the wiring.
@@ -25,7 +28,10 @@ import {
   forwardGivenUp,
   forwardRenames,
   forwardState,
+  copyRole,
   initialSelection,
+  keyNotice,
+  pressAllowed,
   moveSelection,
   nextRefreshDelay,
   panelView,
@@ -41,6 +47,7 @@ import {
   focusForward,
   forwardFailure,
   listWorkspaces,
+  openCodeServer,
   openUrl,
   openVscode,
   removeTerminal,
@@ -53,9 +60,12 @@ import {
   update,
   whoami,
 } from "./coder.js";
+import { pressKey } from "./key.js";
 import { header, panelBody } from "./ui.js";
 
-const WINDOW_WIDTH = 440;
+// Wide enough for the fullest row's seven buttons on one line: they need 435 px, and a row's
+// line is the window's width less 32.
+const WINDOW_WIDTH = 480;
 // focus() in init alone does not take the keyboard: the element is not drawn yet (step zero, S1).
 const FOCUS_RETRY_MS = 250;
 // How often a forward that is starting is looked at, and what the space made for forwards is called.
@@ -64,9 +74,13 @@ const FORWARD_SPACE_NAME = "Coder";
 const DEFAULT_PORT = "3000";
 // Where a panel that closes leaves the forwards it was still watching, for the next one to watch on.
 const KEPT_FORWARDS = "coder.startingForwards";
+// When the press of the Code Server key that is being handled began, in ms: one press at a time.
+const KEY_MARK = "coder.codeServerKey";
 
 // The commands that change a workspace and wait for its build: the row shows their word at once.
 const BUILD_ACTIONS = { start, stop, update };
+// The actions that open something on this computer and change nothing about the workspace.
+const OPENS = new Set(["vscode", "codeserver"]);
 
 const sharedNumber = (key) => Number(shared(key)) || 0;
 
@@ -83,15 +97,52 @@ function listed(read) {
 export default class Coder extends View {
   init(_props, cx) {
     const p = props() ?? {};
-    // The popup from mod.json has an overlay id and no role. Every other copy is a panel: the
-    // window the launcher opens, one a layout shows, or the one `herdr-app check` renders.
-    this.launcher = typeof p.overlay === "string" && p.role !== "panel";
-    if (this.launcher) {
+    const role = copyRole(p);
+    // Only the panel draws, listens and keeps state. The others do one thing and close themselves.
+    this.launcher = role !== "panel";
+    if (role === "launcher") {
       this.launch(p.overlay);
+      return;
+    }
+    if (role === "code-server") {
+      this.handlePress(p.overlay, cx);
+      return;
+    }
+    if (role === "unknown") {
+      closeOverlay(p.overlay); // a role from a newer version: nothing this one can do
       return;
     }
     this.overlay = typeof p.overlay === "string" ? p.overlay : null;
     this.startPanel(cx);
+  }
+
+  // ---- Code Server: one press of the key
+
+  handlePress(overlay, cx) {
+    // Before anything is awaited, so that a second press finds the mark: one press, one tab.
+    if (!pressAllowed(shared(KEY_MARK), Date.now())) {
+      closeOverlay(overlay);
+      return;
+    }
+    setShared(KEY_MARK, Date.now());
+    try {
+      cx.spawn(async () => {
+        try {
+          const notice = keyNotice(await pressKey());
+          // Posted before the copy closes; the notice outlives it.
+          if (notice) notify(notice);
+        } catch (_error) {
+          // pressKey never throws, so this is the notice itself failing: nothing is left to say it with.
+        } finally {
+          setShared(KEY_MARK, null); // whatever happened, the key works again
+          closeOverlay(overlay);
+        }
+      });
+    } catch (_error) {
+      // The work never started: leave no mark and no overlay behind.
+      setShared(KEY_MARK, null);
+      closeOverlay(overlay);
+    }
   }
 
   // ---- Launcher
@@ -115,7 +166,7 @@ export default class Coder extends View {
         openOverlay({ mod: "coder", props: { role: "panel" }, kind: "window", key: "coder", keep: true, width: WINDOW_WIDTH });
       }
     } finally {
-      closeOverlay(overlay); // the 1x1 popup goes away whatever happened
+      closeOverlay(overlay); // the popup goes away whatever happened
     }
   }
 
@@ -298,7 +349,7 @@ export default class Coder extends View {
   }
 
   async close(_cx) {
-    // The launcher is closed the moment it has done its job; that is not the panel closing.
+    // A launcher or a press is closed the moment it has done its job; that is not the panel closing.
     if (this.launcher || this.closing) return;
     this.closing = true;
     if (this.timer && !this.timer.is_done()) this.timer.cancel();
@@ -527,6 +578,11 @@ export default class Coder extends View {
       call = () => extend(ws.ref, plan.minutes);
     } else if (kind === "vscode") {
       call = () => openVscode(ws.ref);
+    } else if (kind === "codeserver") {
+      // The row offers this only with exactly one Code Server app; Coder opens it, with no folder.
+      const slug = ws.codeServers?.[0]?.slug;
+      if (!slug) return;
+      call = () => openCodeServer(ws.ref, slug);
     } else {
       call = () => BUILD_ACTIONS[kind](ws.ref);
     }
@@ -541,7 +597,7 @@ export default class Coder extends View {
       // the new stop time, so the note under the row can say it.
       if (!(kind === "extend" && outcome.ok)) this.settle();
       cx.notify();
-      if (kind === "vscode") return; // nothing about the workspace changed: no need to ask Coder
+      if (OPENS.has(kind)) return; // nothing about the workspace changed: no need to ask Coder
       // Ask Coder how the workspace is doing: now, or as soon as the read under way ends. That read
       // may have begun before the action ended, so it is not the one to settle it on.
       if (this.refreshing) this.readPredatesAction = true;

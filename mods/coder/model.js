@@ -72,6 +72,34 @@ function toDate(value) {
 // left out rather than acted on.
 const CODER_NAME = /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/;
 
+const list = (value) => (Array.isArray(value) ? value : []);
+
+// How Code Server is recognised among a workspace's apps: by its slug or its name, with capitals
+// and punctuation ignored, so "code-server", "code_server" and "Code Server" are all it. The slug
+// alone is a template's choice ("code" is common), so the name counts too.
+const isCodeServerName = (value) => text(value).toLowerCase().replace(/[^a-z0-9]/g, "") === "codeserver";
+
+// A workspace's Code Server apps, in the list's order, each with its agent's name. An external
+// app is a link to somewhere else, never Code Server itself. Nothing else of a resource, an agent
+// or an app is kept: no address, no id.
+function codeServersOf(build) {
+  const found = [];
+  for (const resource of list(build.resources)) {
+    if (!isObject(resource)) continue;
+    for (const agent of list(resource.agents)) {
+      if (!isObject(agent)) continue;
+      for (const app of list(agent.apps)) {
+        if (!isObject(app) || app.external === true) continue;
+        const slug = text(app.slug);
+        // Held to the rule for names, so that a slug can never reach `coder` as an option.
+        if (!CODER_NAME.test(slug)) continue;
+        if (isCodeServerName(slug) || isCodeServerName(app.display_name)) found.push({ agent: text(agent.name), slug });
+      }
+    }
+  }
+  return found;
+}
+
 function normalizeOne(entry, nowMs) {
   if (!isObject(entry)) return null;
   const name = text(entry.name);
@@ -103,6 +131,7 @@ function normalizeOne(entry, nowMs) {
     deadlinePassed: live && deadline === null,
     maxDeadline: toDate(build.max_deadline),
     ttlMs: typeof entry.ttl_ms === "number" ? entry.ttl_ms : null,
+    codeServers: codeServersOf(build),
     build: {
       number: typeof build.build_number === "number" ? build.build_number : 0,
       transition: text(build.transition) || null,
@@ -435,6 +464,9 @@ export function rowActions(ws, { pending = false, now = null } = {}) {
   if (running) {
     actions.push({ id: "stop", letter: "x", confirm: true });
     actions.push({ id: "vscode", letter: "v" });
+    // Code Server in the browser, only when there is exactly one to open: with several, the row
+    // can't say which, and the dashboard (O) shows them all.
+    if (list(ws.codeServers).length === 1) actions.push({ id: "codeserver", letter: "c" });
     // +1h depends on what time it is: without the clock it is not offered, never guessed.
     if (now && extendPlan(ws, now).offered) actions.push({ id: "extend", letter: "e" });
     actions.push({ id: "forward", letter: "p" });
@@ -448,6 +480,9 @@ export function rowActions(ws, { pending = false, now = null } = {}) {
 
 /** `coder open vscode`: VS Code opens connected to the workspace. */
 export const vscodeArgs = (ref) => ["open", "vscode", ref];
+
+/** Opens one of a workspace's apps in the browser, by its slug. Coder chooses the page: no folder. */
+export const openAppArgs = (ref, slug) => ["open", "app", ref, slug];
 
 /**
  * Update keeps current values and takes defaults only for settings that are new (research R6): the
@@ -904,4 +939,223 @@ export function actionUrl(deployment, ws, id) {
 export function openArgs(platform, url) {
   if (typeof url !== "string" || !/^https?:\/\/\S+$/i.test(url)) return null;
   return { cmd: platform === "macos" ? "open" : "xdg-open", args: [url] };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Code Server key: what one press is about, and what it opens
+// ---------------------------------------------------------------------------------------------
+
+const isAbsolute = (value) => typeof value === "string" && value.startsWith("/");
+const oneOf = (values) => (values.length > 0 && values.every((value) => value === values[0]) ? values[0] : null);
+
+/**
+ * What a press of the key is about, from what the app says has the focus.
+ *
+ *  - `{ kind: "none" }`: nothing is focused;
+ *  - `{ kind: "local" }`: the focus is on this computer;
+ *  - `{ kind: "noFolder", machine }`: on another machine, but no folder can be told;
+ *  - `{ kind: "ok", machine, folder }`.
+ *
+ * The machine is the part before the first "/" of the focused terminal's address, or of the
+ * pane's id when it holds no terminal: never the space in view, since a terminal can be shown
+ * from another space. The folder is the focused one's own. Only when a pane is focused and it has
+ * none: the folder its tab's agents share, else the one all its tab's terminals share. It is
+ * never the space's folder, and never a guess between two.
+ *
+ * @param {{ focused?: unknown, panes?: unknown }} app `focused()` and `panes()`
+ */
+export function pressTarget({ focused, panes } = {}) {
+  if (!isObject(focused)) return { kind: "none" };
+  const shown = text(focused.shown);
+  const address = shown || text(focused.terminal) || text(focused.pane);
+  const slash = address.indexOf("/");
+  if (slash <= 0) return { kind: "local" };
+  const machine = address.slice(0, slash);
+  if (shown !== "") {
+    // The app doesn't say whose folder `cwd` is while another terminal is shown in the pane, so
+    // only the shown terminal's own folder, as the panes list it, is taken.
+    const own = list(panes).find((pane) => isObject(pane) && pane.terminal === shown);
+    return own && isAbsolute(own.cwd) ? { kind: "ok", machine, folder: own.cwd } : { kind: "noFolder", machine };
+  }
+  if (isAbsolute(focused.cwd)) return { kind: "ok", machine, folder: focused.cwd };
+  if (text(focused.pane) !== "") {
+    const here = `${machine}/`;
+    const tab = list(panes).filter((pane) => isObject(pane) && pane.tab === focused.tab && text(pane.terminal).startsWith(here) && isAbsolute(pane.cwd));
+    const agents = tab.filter((pane) => isObject(pane.program) && pane.program.agent === true);
+    const folder = oneOf(agents.map((pane) => pane.cwd)) ?? oneOf(tab.map((pane) => pane.cwd));
+    if (folder !== null) return { kind: "ok", machine, folder };
+  }
+  return { kind: "noFolder", machine };
+}
+
+/**
+ * The Coder workspace an ssh target names, or null. Only the two names `coder config-ssh` writes
+ * by default are read: `coder.<name>` and `<name>.coder`, with or without `user@` and `:port`.
+ * A name with an owner or an agent in it, or any other host, is not guessed at.
+ */
+export function workspaceNameOf(target) {
+  if (typeof target !== "string") return null;
+  const host = target.replace(/^[^@]*@/, "").replace(/:\d+$/, "");
+  const name = host.startsWith("coder.") ? host.slice(6) : host.endsWith(".coder") ? host.slice(0, -6) : "";
+  return CODER_NAME.test(name) ? name : null;
+}
+
+/**
+ * The ssh target of the machine called `machine` in `hc machine ls --json`'s answer, or null:
+ * when it isn't listed, is reached through another machine, is temporary, or the answer can't be read.
+ */
+export function machineTargetOf(machinesJson, machine) {
+  let parsed;
+  try {
+    parsed = JSON.parse(machinesJson);
+  } catch (_error) {
+    return null;
+  }
+  const machines = Array.isArray(parsed) ? parsed : list(parsed?.machines);
+  const found = machines.find((entry) => isObject(entry) && entry.name === machine);
+  if (!found || found.via || found.temporary === true) return null;
+  return text(found.target) || null;
+}
+
+/** The workspace called `name`, capitals aside (Coder's names are unique that way), or null. */
+export function findWorkspace(workspaces, name) {
+  if (typeof name !== "string") return null;
+  const wanted = name.toLowerCase();
+  return list(workspaces).find((ws) => isObject(ws) && text(ws.name).toLowerCase() === wanted) ?? null;
+}
+
+/**
+ * Asks Coder for an app's address without opening it: with this flag, `coder open app` prints
+ * `test.open-error: <address>`, exits 1 and opens nothing. Coder doesn't list the flag in its
+ * help, so `readAppLink` says when a release no longer has it.
+ */
+export const appLinkArgs = (ref, slug) => ["open", "app", "--test.open-error", ref, slug];
+
+const LINK_MARKER = /test\.open-error: *([^\s]*)/;
+// A web address and nothing else: no user name before the host, so an address that only starts
+// like Coder's and goes somewhere else can never be opened as if it were Coder's.
+const WEB_LINK = /^https?:\/\/[^\s/@?#]+([/?]\S*)?$/;
+
+/**
+ * Code Server's address, from how `coder open app --test.open-error` ended:
+ * `{ link }`; `{ noLink: true }` when this Coder tool can't give one (it has no such flag, or
+ * what it printed isn't a web address); or `{ problem, message }`.
+ */
+export function readAppLink({ rejected, rejectMessage, code, stdout, stderr } = {}) {
+  if (rejected) return { problem: classifyProblem({ rejected, rejectMessage }), message: text(rejectMessage) };
+  const said = `${text(stderr)}\n${text(stdout)}`;
+  const marker = LINK_MARKER.exec(said);
+  if (marker) return WEB_LINK.test(marker[1]) ? { link: marker[1] } : { noLink: true };
+  if (/unknown flag: --test\.open-error/.test(said)) return { noLink: true };
+  return { problem: classifyProblem({ code, stderr }) ?? "other", message: lastLine(stderr) };
+}
+
+/**
+ * A Code Server address that opens `folder`: its `folder` parameter set, or replaced, and
+ * anything after a `#` dropped. The folder is one encoded value, whatever characters it holds.
+ */
+export function withFolder(link, folder) {
+  const base = String(link).split("#")[0];
+  const value = `folder=${encodeURIComponent(folder)}`;
+  const mark = base.indexOf("?");
+  if (mark < 0) return `${base}?${value}`;
+  const named = (part, name) => part === name || part.startsWith(`${name}=`);
+  // A workspace file would open in the folder's place, so it goes; so does any second folder.
+  const parts = base.slice(mark + 1).split("&").filter((part) => part !== "" && !named(part, "workspace"));
+  const at = parts.findIndex((part) => named(part, "folder"));
+  if (at < 0) parts.push(value);
+  else parts.splice(at, parts.length - at, value, ...parts.slice(at + 1).filter((part) => !named(part, "folder")));
+  return `${base.slice(0, mark)}?${parts.join("&")}`;
+}
+
+/** How long each call of one press may take, in ms. Together: 30 seconds. */
+export const KEY_BUDGET_MS = Object.freeze({ machines: 5000, list: 12000, link: 8000, open: 5000 });
+
+// A press's mark frees itself after the 30 s a press can take, plus a margin: an app that quit
+// mid-press must not leave the key dead.
+const PRESS_MARK_MS = 35 * SECOND;
+
+/** Whether a press may go ahead: no earlier press is still being handled. `mark` is when that one began, in ms. */
+export function pressAllowed(mark, nowMs) {
+  if (typeof mark !== "number" || !Number.isFinite(mark)) return true;
+  const age = nowMs - mark;
+  // A mark from the future is a clock that moved back, not a press in progress.
+  return age < 0 || age >= PRESS_MARK_MS;
+}
+
+/**
+ * The one Code Server app of the workspace called `name`, or why the key can't open it:
+ *
+ *  - `{ kind: "ok", ref, slug }`;
+ *  - `{ kind: "notMine", name }`: no workspace of the person's has that name;
+ *  - `{ kind: "notRunning", ref, word }`: `word` is its state, as the panel words it, in lower case;
+ *  - `{ kind: "noApp", ref }`;
+ *  - `{ kind: "manyApps", ref, apps }`: `apps` names each by its agent, "main: code, sidecar: code-server".
+ *
+ * With several, none is picked: which one the person means can't be told from a pane.
+ */
+export function codeServerOf(workspaces, name) {
+  const ws = findWorkspace(workspaces, name);
+  if (!ws) return { kind: "notMine", name };
+  const { ref } = ws;
+  if (ws.status !== "running") return { kind: "notRunning", ref, word: lookOf(ws.status).word.replace(/…$/, "").toLowerCase() };
+  const apps = list(ws.codeServers);
+  if (apps.length === 0) return { kind: "noApp", ref };
+  if (apps.length > 1) return { kind: "manyApps", ref, apps: apps.map((app) => `${app.agent}: ${app.slug}`).join(", ") };
+  return { kind: "ok", ref, slug: apps[0].slug };
+}
+
+const PANEL = "the panel (Cmd+Shift+C)";
+const CANT_HERE = "Can't open Code Server here";
+const COULD_NOT = "Couldn't open Code Server";
+
+// Why the key opened nothing, for each way a press can end before Coder is asked for an address.
+const KEY_WORDS = {
+  local: () => "This pane is on this computer. Press the key in a pane on a Coder workspace.",
+  none: () => "No pane is in view. Press the key in a pane on a Coder workspace.",
+  noFolder: () => "This pane has no folder of its own, and this tab's terminals are in different folders. Press the key in the terminal whose folder you want.",
+  unknownMachine: ({ machine }) => `Can't tell which Coder workspace "${text(machine)}" is. Open Code Server from ${PANEL}.`,
+  notMine: ({ name }) => `"${text(name)}" isn't one of your Coder workspaces. See them in ${PANEL}.`,
+  notRunning: ({ ref, word }) => `${text(ref)} isn't running (${text(word)}). Start it from ${PANEL}.`,
+  noApp: ({ ref }) => `${text(ref)} has no Code Server app. See its apps on the dashboard: press O on its row in ${PANEL}.`,
+  manyApps: ({ ref, apps }) => `${text(ref)} has more than one Code Server app (${text(apps)}). Open the one you want from the dashboard: press O on its row in ${PANEL}.`,
+};
+
+// Coder's own problems, in the panel's words, with the key as the next step.
+function problemWords(problem, message) {
+  const reason = text(message).trim();
+  if (problem === "noCli") return "The Coder command-line tool isn't installed. Install it, then press the key again.";
+  // The key asks for no deployment address, so unlike the panel's hint this one names none.
+  if (problem === "signedOut") return "Not signed in to Coder. Run coder login in a terminal, then press the key again.";
+  if (problem === "unreachable") return `Can't reach Coder. ${reason ? `${reason} ` : ""}Check your connection or VPN, then press the key again.`;
+  return reason || "Something went wrong running coder.";
+}
+
+/**
+ * What the key says for how a press ended: `{ title, body, level }` for `notify`, or null when
+ * Code Server opened in the pane's folder (the browser coming forward is the sign). An outcome
+ * this doesn't know is still said, as an error: a press never ends in silence. No notice has an
+ * action, since a click on one can't open a web page.
+ */
+export function keyNotice(outcome) {
+  const kind = isObject(outcome) ? outcome.kind : undefined;
+  if (kind === "opened") return null;
+  if (Object.hasOwn(KEY_WORDS, kind)) return { title: CANT_HERE, body: KEY_WORDS[kind](outcome), level: "warning" };
+  if (kind === "openedBare") {
+    return { title: "Code Server opened without the folder", body: `This Coder can't give Code Server's address, so it opened without the folder: ${text(outcome.folder)}`, level: "warning" };
+  }
+  if (kind === "tooLong") return { title: COULD_NOT, body: "Coder didn't answer in time, so Code Server didn't open. Press the key again.", level: "error" };
+  return { title: COULD_NOT, body: problemWords(isObject(outcome) ? outcome.problem : undefined, isObject(outcome) ? outcome.message : undefined), level: "error" };
+}
+
+/**
+ * Which job a copy of the mod has, from its `props()`: `launcher` (the panel's shortcut: an
+ * overlay copy with no role), `panel`, `code-server` (one press of the Code Server key), or
+ * `unknown` for an overlay copy with a role this version doesn't have. A copy with no overlay
+ * id, such as one a layout shows, is always the panel.
+ */
+export function copyRole(props) {
+  if (!isObject(props) || typeof props.overlay !== "string") return "panel";
+  if (props.role === undefined || props.role === null) return "launcher";
+  return props.role === "panel" || props.role === "code-server" ? props.role : "unknown";
 }

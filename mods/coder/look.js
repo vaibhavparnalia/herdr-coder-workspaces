@@ -53,6 +53,7 @@ export const ACTION_LOOK = Object.freeze({
   start: { icon: "play", text: null, tooltip: "Start workspace" },
   stop: { icon: "square", text: null, tooltip: "Stop workspace" },
   vscode: { icon: "code", text: null, tooltip: "Open in VS Code" },
+  codeserver: { icon: "browser", text: null, tooltip: "Open Code Server" },
   extend: { icon: null, text: "+1h", tooltip: "Add an hour before it stops" },
   forward: { icon: "port", text: null, tooltip: "Forward a port" },
   update: { icon: "rotate", text: null, tooltip: "Update to the template's new version" },

@@ -1,14 +1,14 @@
 # Coder workspaces
 
-A small window that opens with Cmd+Shift+C anywhere in the Herdr app and lists your Coder workspaces, drawn the way Coder's own dashboard draws them: one row each, with its state as a colored dot and word, its template, when it will stop by itself and the ports forwarded to it. From the keyboard you start, stop, extend, update, forward a port to, or open VS Code on the highlighted workspace, and Esc closes the window. This is an independent, community-made mod. It isn't made by, affiliated with, or endorsed by Coder.
+A small window that opens with Cmd+Shift+C anywhere in the Herdr app and lists your Coder workspaces, drawn the way Coder's own dashboard draws them: one row each, with its state as a colored dot and word, its template, when it will stop by itself and the ports forwarded to it. From the keyboard you start, stop, extend, update, forward a port to, or open VS Code or Code Server on the highlighted workspace, and Esc closes the window. A second key, Cmd+Alt+E, pressed in a pane on a workspace, opens its Code Server in the browser in that pane's folder. This is an independent, community-made mod. It isn't made by, affiliated with, or endorsed by Coder.
 
 ![Coder workspaces](preview.png)
 
-This file is the brief: another agent with an empty folder can build the mod from it. The files beside it (`mods/coder/` and `keys.json`) are one build of the brief. If they don't work on your Herdr, build the mod again from what follows.
+This file is the brief: another agent with an empty folder can build the mod from it. The files beside it (`mods/coder/`, `mods/coder-code-server/` and `keys.json`) are one build of the brief. If they don't work on your Herdr, build the mod again from what follows.
 
 ## What you see
 
-**The window.** 440 px wide, drawn by the app as a movable window with the mod's content in it, and 10 px rounded corners. It is as tall as its content, up to the end of the list (see below), and it reopens where it was left, including after a restart if it was open at quit. It takes the keyboard when it opens; while it has it, its 1 px outline is `accent`, otherwise `border`. It is built from the components of Coder's own dashboard: its status dot, badges, outline buttons, keycaps and avatars.
+**The window.** 480 px wide (a running row's seven buttons need 435 px on one line, and the line is the window less 32 px), drawn by the app as a movable window with the mod's content in it, and 10 px rounded corners. It is as tall as its content, up to the end of the list (see below), and it reopens where it was left, including after a restart if it was open at quit. It takes the keyboard when it opens; while it has it, its 1 px outline is `accent`, otherwise `border`. It is built from the components of Coder's own dashboard: its status dot, badges, outline buttons, keycaps and avatars.
 
 **Colors** come from `theme()` only, so the window follows light and dark and the person's theme. A *tint* is a theme color made partly transparent: `#rrggbb` gains an alpha byte, and a `#rrggbbaa` color has its own alpha scaled. Words are `foreground` or `muted`, never `dim`, which is too faint on some themes. Coder's five status kinds are these theme colors, each at 4.5:1 or more on `popover` in Herdr's dark and light themes:
 
@@ -43,7 +43,7 @@ This file is the brief: another agent with an empty folder can build the mod fro
 **Buttons**: under the name, indented 44 px to line up with it, 6 px apart on one line. There is one per action, each an outline button:
 - 28 px tall, with a 6 px radius, a 1 px `border`, no fill, and `hover` under the pointer;
 - holding the action's icon (14 px, `foreground`), or the text `+1h`, then its key as a keycap;
-- naming itself when pointed at: `Start workspace`, `Stop workspace`, `Open in VS Code`, `Add an hour before it stops`, `Forward a port`, `Update to the template's new version`, `Open in the Coder dashboard`, `Open the build log`.
+- naming itself when pointed at: `Start workspace`, `Stop workspace`, `Open in VS Code`, `Open Code Server`, `Add an hour before it stops`, `Forward a port`, `Update to the template's new version`, `Open in the Coder dashboard`, `Open the build log`.
 
 A *keycap* is 16 px tall and at least 16 wide, with 4 px padding at the sides, a 4 px radius, a `selected` fill and 11 px medium `muted` text.
 
@@ -80,24 +80,24 @@ When what was typed can't be used, `Enter a port (3000) or local:workspace (8080
 
 | Status | Dot | Word | Detail | Buttons |
 |---|---|---|---|---|
-| running | success, still; warning when the workspace says it is unhealthy, with an `Unhealthy` badge | Running | `stops in 7h 42m`, `no auto-stop` or `about to stop`; in the warning kind under 10 minutes; `· at limit` when +1h can't go further | Stop `X`, VS Code `V`, +1h `E`, Port… `P`, Update `U`, Open `O` |
+| running | success, still; warning when the workspace says it is unhealthy, with an `Unhealthy` badge | Running | `stops in 7h 42m`, `no auto-stop` or `about to stop`; in the warning kind under 10 minutes; `· at limit` when +1h can't go further | Stop `X`, VS Code `V`, Code Server `C`, +1h `E`, Port… `P`, Update `U`, Open `O` |
 | starting | pending, pulsing | Starting… | the time elapsed as `m:ss`, `· queued #N` while queued | none |
 | pending, stopping, canceling, deleting | pulsing: pending for queued, inactive for stopping and canceling, warning for deleting | Queued…, Stopping…, Canceling…, Deleting… | the same | none |
 | stopped, canceled | inactive, still | Stopped, Canceled | `last built 13d ago` | Start `S`, Update `U`, Open `O` |
 | failed | failed, still | Failed | `build #4 · <reason>` | Start `S`, Update `U`, Open `O`, Log `L` |
 
-Update is offered only when the workspace is outdated, and +1h only when it can move the stop time later (see below). An outdated workspace carries the `Outdated` badge. The icons are a triangle for Start, a square for Stop, `<>` for VS Code, `+1h` as text, two arrows for Port…, a counter-clockwise arrow for Update, a box with an arrow for Open and a page for Log.
+Update is offered only when the workspace is outdated, +1h only when it can move the stop time later (see below), and Code Server only when the workspace has exactly one Code Server app. An outdated workspace carries the `Outdated` badge. The icons are a triangle for Start, a square for Stop, `<>` for VS Code, a browser window for Code Server, `+1h` as text, two arrows for Port…, a counter-clockwise arrow for Update, a box with an arrow for Open and a page for Log.
 
 **Keys**, while the window has the keyboard. Only exact chords count, so `cmd-s` and `shift-s` do nothing.
 - `↑` and `↓` move the selection without wrapping. It starts on the workspace selected last time, if it still exists, otherwise on the first row.
-- `S` `X` `V` `E` `P` `U` `O` `L` run that action on the selected row, only if the row offers it. Clicking a button does exactly what its letter does, and clicking a row selects it.
+- `S` `X` `V` `C` `E` `P` `U` `O` `L` run that action on the selected row, only if the row offers it. Clicking a button does exactly what its letter does, and clicking a row selects it.
 - `R` refreshes. `Enter` confirms the open question, and does nothing with none open. `Esc` cancels the open question, or closes the window when there is none. While the port box is open, typing goes into it and the letters do nothing.
 - `Cmd+Shift+C` (a global key) opens the window, or closes it when it is open. `Esc` in the mod's own keys section calls the `coder.close` command.
 
 **Actions.** Each runs on exactly the selected workspace, named `<owner>/<name>`. A workspace whose owner or name breaks Coder's own rule for names (`^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$`) is left out of the list, so no name can reach `coder` as an option.
 - *Start* does not wait for the build. *Stop* asks `Stop <name>? Anything running in it ends.` and *Update* on a running workspace asks `Update <name>? It restarts on the new version.`; Enter confirms. Update on a stopped workspace doesn't ask.
 - *+1h* moves the automatic stop one hour later, never past the template's limit: if the limit cuts it short, the row says `Extended to the template's limit (stops in …).` It is offered only when the new stop time is later and at least 30 minutes away. It never shortens the day.
-- *VS Code* opens VS Code connected to the workspace. *Open* and *Log* open the workspace's page, or the failed build's log, in the browser; only `http` and `https` links are ever opened.
+- *VS Code* opens VS Code connected to the workspace. *Code Server* opens the workspace's Code Server app in the browser, with no folder. *Open* and *Log* open the workspace's page, or the failed build's log, in the browser; only `http` and `https` links are ever opened.
 - *Port…* opens the port box. `3000` forwards local 3000 to workspace 3000, and `8080:3000` forwards local 8080 to workspace 3000. Each side is a whole number from 1 to 65535.
 
 **While an action is under way** the row shows its word at once (`Starting…`, `Stopping…`, `Updating…`) with the elapsed time, and no buttons. Its dot looks like the build it started: pending and pulsing for Start and Update, inactive and pulsing for Stop. It settles when the workspace's own state says so. When it ends, a notification says `<name> is running`, `<name> stopped` or `<name> updated`, or `Couldn't start <name>` (and likewise for stop and update) with the reason. After 90 s with no change the row says `No change yet.` with `Check the dashboard ↗`. A failure's reason stays under the row until dismissed.
@@ -106,20 +106,69 @@ Update is offered only when the workspace is outdated, and +1h only when it can 
 
 **Refreshing.** A refresh runs `coder list`. The next one starts 30 s after the last ends, or 3 s after while anything is in progress (a build, an action, a forward starting), and 30 s after a failed one. Only one runs at a time: `R` pressed during one is acknowledged and queues one more for when it ends, and pressing it again adds nothing. Nothing refreshes while the window is closed.
 
+**The Code Server key.** Cmd+Alt+E is a global key: it works with the window open or closed. With the focus in a pane on one of the person's Coder workspaces, it opens that workspace's Code Server in the browser, in that pane's folder. When it works it says nothing. Otherwise one notice says why. It never opens a window of its own, and takes no keyboard.
+
+**One press**, in order. Each step that can't go on ends the press with its notice.
+
+1. *What has the focus*: `focused()`. The machine is the part before the first `/` of the focused terminal's address, or of the pane's id when it holds no terminal; with no `/`, the focus is on this computer. The machine is never the space in view's, since a terminal can be shown from another space.
+2. *A shown terminal*: when `focused().shown` names a terminal shown in the pane in place of its own, the machine is that terminal's, and the folder is its own `cwd` as `panes()` lists it, or the press ends with the no-folder notice. (Not tried in the app.) Otherwise:
+3. *The folder*: the focused one's own `cwd`, when it is an absolute path. Only when a pane is focused and has none: the folder its tab's agent terminals share, else the one all its tab's terminals share (from `panes()`, counting only terminals on that machine). Never the space's folder, the home folder, or a guess between two.
+4. *Which workspace*: `hc machine ls --json` gives the machine's ssh target. A target `coder.<name>` or `<name>.coder` (with or without `user@` and `:port`), the two names `coder config-ssh` writes, is the workspace `<name>`. A machine reached through another one, a temporary one, or any other name is not guessed at.
+5. *The workspace and its app*: `coder list --output json`. The workspace is the person's own with that name. It must be running. Its Code Server apps are the apps, on any of its agents, whose slug or display name is `codeserver` once lowercased with everything but letters and digits removed. An app whose slug breaks the rule for names is left out, so a slug can never reach `coder` as an option. There must be exactly one.
+6. *The address*: `coder open app --test.open-error <owner/name> <slug>` prints `test.open-error: <url>` and opens nothing. Only an `http` or `https` address is taken.
+7. *Open*: the address with `folder=<the folder, percent-encoded>` set in its query (replacing any `folder` it already has, and dropping a `workspace` parameter and any `#…`), opened as a web link.
+
+If step 6 finds that this Coder has no such flag, or prints something that isn't a web address, the press runs `coder open app <owner/name> <slug>` instead, which opens Code Server with no folder, and says so.
+
+**Time.** A press has about 30 s: 5 s for the machines, 12 s for the list, 8 s for the address and 5 s to open. A step that runs out ends the press with the "didn't answer in time" notice.
+
+**One press, one tab.** A press writes the time in the shared key `coder.codeServerKey` before it waits for anything, and clears it when it ends, however it ends. A press that finds a mark under 35 s old does nothing. A mark from the future (a clock that moved back) doesn't count.
+
+**The notices.** `<panel>` is `the panel (Cmd+Shift+C)`. None has an action.
+
+| When | Title | Body | Level |
+|---|---|---|---|
+| The focus is on this computer | Can't open Code Server here | This pane is on this computer. Press the key in a pane on a Coder workspace. | warning |
+| Nothing has the focus | Can't open Code Server here | No pane is in view. Press the key in a pane on a Coder workspace. | warning |
+| No folder can be told | Can't open Code Server here | This pane has no folder of its own, and this tab's terminals are in different folders. Press the key in the terminal whose folder you want. | warning |
+| The machine's name isn't a workspace's | Can't open Code Server here | Can't tell which Coder workspace "`<machine>`" is. Open Code Server from `<panel>`. | warning |
+| No workspace of theirs has the name | Can't open Code Server here | "`<name>`" isn't one of your Coder workspaces. See them in `<panel>`. | warning |
+| Not running | Can't open Code Server here | `<owner/name>` isn't running (`<state>`). Start it from `<panel>`. | warning |
+| No Code Server app | Can't open Code Server here | `<owner/name>` has no Code Server app. See its apps on the dashboard: press O on its row in `<panel>`. | warning |
+| Several | Can't open Code Server here | `<owner/name>` has more than one Code Server app (`<agent>: <slug>, …`). Open the one you want from the dashboard: press O on its row in `<panel>`. | warning |
+| Opened with no folder | Code Server opened without the folder | This Coder can't give Code Server's address, so it opened without the folder: `<folder>` | warning |
+| Out of time | Couldn't open Code Server | Coder didn't answer in time, so Code Server didn't open. Press the key again. | error |
+| Coder's own problem | Couldn't open Code Server | The window's words for a missing tool, being signed out or an unreachable deployment, each ending `then press the key again.`; otherwise Coder's own last line. | error |
+
 ## Built from
 
-**`mod.json`:** `{ "place": "none", "version": "<the release>", "title": "Coder", "overlay": { "kind": "popup", "width": 1, "height": 1, "frame": "none" } }`. One mod, two roles. The 1×1 frameless popup is a *launcher*: the shortcut `mod.open:coder` opens it, and it either closes the window named in the shared key `coder.window`, or opens the window with `openOverlay({ mod: "coder", props: { role: "panel" }, kind: "window", key: "coder", keep: true, width: 440 })`. It then closes itself with `closeOverlay`. The window is the same mod with `props.role === "panel"`.
+**Two folders**, because a key can only open a mod by its name (`mod.open:<name>`, with nothing passed along), and the name `coder` already means "open or close the window". So the second key has a second mod to open, `coder-code-server`, which does one thing: it hands the press to the Coder mod. All the rules stay in `mods/coder`.
 
-**`keys.json`:** `{ "global": { "cmd-shift-c": "mod.open:coder" }, "mod:coder": { "escape": "coder.close" } }`.
+**`mods/coder/mod.json`:** `{ "place": "none", "version": "<the release>", "title": "Coder", "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" } }`. One mod, three roles, told apart by `props()`:
+- *The launcher*, an overlay copy with no `role`: the 2×2 frameless popup that the shortcut `mod.open:coder` opens. It either closes the window named in the shared key `coder.window`, or opens the window with `openOverlay({ mod: "coder", props: { role: "panel" }, kind: "window", key: "coder", keep: true, width: 480 })`. It then closes itself with `closeOverlay`.
+- *The panel*, `role: "panel"`, or any copy that isn't an overlay: the window.
+- *One press of the Code Server key*, `role: "code-server"`: it draws nothing, runs the press above, posts its notice and closes itself, whatever happened.
+
+An overlay copy with any other role closes itself at once.
+
+**`mods/coder-code-server/`:** `mod.json` is `{ "place": "none", "version": "<the same release>", "title": "Coder: Code Server here", "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" } }`. Its `main.js` does nothing unless it was opened as an overlay. Then it reads `<appHome()>/mods/coder/mod.json` with `readTextFile`:
+- when the file is missing or isn't JSON, it posts `Can't open Code Server here`, `The Coder mod isn't installed beside this one. Install mods/coder again.` (error);
+- when its version is below 1.2.0, `The Coder mod beside this one is older than 1.2.0. Update mods/coder, then press the key again.` (error), since an older Coder mod would take the copy for its own launcher and open the window;
+- otherwise it calls `openOverlay({ mod: "coder", props: { role: "code-server" }, kind: "window", width: 2, height: 2, frame: "none", at: { x: 0, y: 0 } })`, with no `key` and no `keep`.
+
+It then closes itself. That rule is in its own `model.js`, which imports nothing.
+
+**`keys.json`:** `{ "global": { "cmd-shift-c": "mod.open:coder", "cmd-alt-e": "mod.open:coder-code-server" }, "mod:coder": { "escape": "coder.close" } }`.
 
 **Files**, plain JavaScript modules, no dependencies:
 - `model.js` imports nothing and never reads the clock (callers pass `now`). It decides everything: reading `coder list --output json` into workspaces, their rows, which actions each state offers, the countdowns and ages, the +1h rule, how a refresh is scheduled, how an action settles, how a typed port is read, every command's arguments, every link, every sentence above, each row's status kind and whether its dot moves, and its avatar's two characters.
 - `coder.js` makes every call to the outside: the `coder` tool through `exec` (30 s limit), `hc` for forwards, `open` or `xdg-open` for links, and the app's `tab.rename`, `space.rename` and `pane.focus` commands through `run`.
 - `look.js` imports nothing either. It holds the look's rules: the theme color of each status kind (`TONES`), how much each tinted part takes (`TINT`), `tint(color, alpha)`, each action's icon and name (`ACTION_LOOK`), and which kind of button confirms each question (`PROMPT_LOOK`).
 - `ui.js` builds the elements from what `model.js` and `look.js` decided, with `gpui-kit` and `gpui-base`, in Coder's components. It decides nothing.
-- `main.js` is the `View` class: the launcher, the window's state, the refresh timer, the keys and the wiring.
+- `key.js` puts one press of the Code Server key in order, from `model.js`'s rules and `coder.js`'s calls. It never throws: every way a press can end is an outcome that `model.js` puts into words.
+- `main.js` is the `View` class: the three roles, the window's state, the refresh timer, the keys and the wiring.
 
-**From `herdr`:** `exec`, `hc`, `home`, `run`, `window`, `closeOverlay`, `openOverlay`, `notify`, `props`, `shared`, `setShared`, `nextCommand` (it answers `close` and `refresh`), `spaces`, `terminals` and `theme`.
+**From `herdr`:** `exec`, `hc`, `home`, `run`, `window`, `closeOverlay`, `openOverlay`, `notify`, `props`, `shared`, `setShared`, `nextCommand` (it answers `close` and `refresh`), `spaces`, `terminals`, `theme`, and for the key `focused` and `panes`. The second folder uses `appHome`, `readTextFile`, `openOverlay`, `closeOverlay`, `notify` and `props`.
 
 **Programs it runs**, each with its arguments as separate values and never through a shell:
 
@@ -132,10 +181,13 @@ Update is offered only when the workspace is outdated, and +1h only when it can 
 | Update | `coder update --use-parameter-defaults <owner/name>` |
 | +1h | `coder schedule extend <owner/name> <N>m` |
 | VS Code | `coder open vscode <owner/name>` |
+| Code Server, from a row | `coder open app <owner/name> <slug>` |
+| The key: the pane's machine | `hc machine ls --json` |
+| The key: Code Server's address | `coder open app --test.open-error <owner/name> <slug>` |
 | Forward | `hc run --bg --json --no-parent --no-notify --cwd <home> --label herdr.space=<id> --label herdr.tab=<id> --label coder.forward=<owner/name>@<L>:<R> -- /usr/bin/env coder port-forward <owner/name> --tcp <L>:<R> --disable-autostart`, then `hc get`, `hc read` and `hc rm` |
 | Open a link | `open <url>` on macOS, `xdg-open <url>` elsewhere |
 
-**Icons:** 13 SVGs of the mod's own in `icons/`, each 16 by 16 with `fill="none"`, `stroke="currentColor"` and a 1.5 stroke with round ends and joins, so they are drawn in the text color:
+**Icons:** 14 SVGs of the mod's own in `icons/`, each 16 by 16 with `fill="none"`, `stroke="currentColor"` and a 1.5 stroke with round ends and joins, so they are drawn in the text color:
 
 | File | Shape | Used for |
 |---|---|---|
@@ -145,6 +197,7 @@ Update is offered only when the workspace is outdated, and +1h only when it can 
 | `play.svg` | a triangle | Start |
 | `square.svg` | a rounded square | Stop |
 | `code.svg` | `<` and `>` | VS Code |
+| `browser.svg` | a rounded rectangle with a line under its top edge, and `<` and `>` below the line | Code Server |
 | `port.svg` | two opposite arrows | Port… and port badges |
 | `external.svg` | a box with an arrow leaving its corner | Open |
 | `file.svg` | a page with a folded corner and two lines | Log |
@@ -158,12 +211,18 @@ Update is offered only when the workspace is outdated, and +1h only when it can 
 - **`exec` is limited to 30 s and 8 MiB of output.** A command that takes longer ends as `pending`, not as a failure: the workspace's own build says how it went. Start, Stop and Update never wait for the build.
 - **Port forwards run on this computer**, through herdr-core, with `--disable-autostart`, so a forward can never start a stopped workspace. They are never given `--on`, so no command runs on another machine.
 - **`hc run` starts a template instead of a program** when its first word names one. That is why the forward runs `/usr/bin/env coder …` and not a bare `coder`: a person's `hc` template called `coder` must never take its place.
-- **The folder name `coder` is wired into** the keys (`mod.open:coder`, `mod:coder`), the `coder.close` command and the icon paths (`mods/coder/icons/...`). A copy under another name won't work.
+- **The folder names are wired in**: `coder` into the keys (`mod.open:coder`, `mod:coder`), the `coder.close` command and the icon paths (`mods/coder/icons/...`), and into the second folder, which opens the mod `coder` and reads `mods/coder/mod.json`; `coder-code-server` into its key. A copy under another name won't work.
+- **An overlay size of 1 or less is a share of the app's window**, so `width: 1, height: 1` is an overlay over the whole window. Invisible, it takes every click, and the app looks frozen. The smallest overlay is 2 by 2, and none of the small ones is kept (`keep`) or given a `key`, so the app never opens one again by itself.
+- **A popup closes on a click beside it, and its calls are cancelled.** So the copy that does a press's work is a `window`, which also takes no keyboard: the person's pane keeps the focus while the press runs.
+- **`openOverlay` for a mod that isn't installed doesn't throw.** It leaves an empty overlay, with the error only in `herdr-app status`. Look for the other mod's `mod.json` before opening it.
+- **A notice's click can't open a web page**: a notice's action is one of the app's commands. So the key's notices have no action, and say in words where to go.
+- **`hc` has no time limit of its own.** The key races `hc machine ls` against `exec("sleep", …)` to keep its 5 s.
+- **`--test.open-error` is not in Coder's help** (it was there in Coder 2.40.1). A release may drop it; the key then opens Code Server with no folder and says so, and never guesses the address from the workspace's name.
 - **Refreshing is 30 s while nothing changes and 3 s while something does**, one read at a time. Anything faster redraws the whole app window for nothing.
 - **Escape arrives twice**: once at the mod's key handler and once as the `coder.close` command. A press that has cancelled a question must not also close the window; ignore the second delivery for about 200 ms.
 - **Focus.** Calling `focus()` in `init` alone doesn't give the window the keyboard, because the element isn't drawn yet. Ask again about 250 ms later.
 - **Never act on a key with a modifier**, and never run a command through a shell. A workspace name is data, not a command.
-- **Nothing is stored or sent**: no token, no web API, no files read or written. Use only `theme()` colors, or tints of them, and only the mod's own icons. Template icons would have to be fetched from the deployment, so every template gets the two-letter avatar instead.
+- **Nothing is stored or sent**: no token, no web API, and no file read or written but the Coder mod's own `mod.json`, which the second folder reads. Use only `theme()` colors, or tints of them, and only the mod's own icons. Template icons would have to be fetched from the deployment, so every template gets the two-letter avatar instead.
 - **Animate natively.** The pulse is `.loop("opacity", { from: 0.35, to: 1, period: 1200 })` and the spinners are `svg(…).spin(900)`. Never use a timer that redraws: every redraw repaints the whole app window.
 - **The mod's engine has no `Intl`**, so the avatar counts code points, not graphemes.
 - **Some theme colors already have an alpha** (`border`, `hover`, `selected`). A tint scales the alpha they have; it doesn't add a second one.
@@ -171,7 +230,10 @@ Update is offered only when the workspace is outdated, and +1h only when it can 
 
 ## Done when
 
-- `herdr-app check` passes on the folder.
+- `herdr-app check` passes on each of the two folders.
+- Cmd+Alt+E in a pane on a running workspace opens Code Server in the browser in that pane's folder, a folder with a space in its name included, and no overlay is left open (`herdr-app status`).
+- Cmd+Alt+E in a pane on this computer says `This pane is on this computer.` and opens nothing.
+- `C` on a running workspace's row opens Code Server with no folder.
 - Cmd+Shift+C opens the window, and Esc closes it.
 - The list matches `coder list` for the person's own workspaces, with the right word, dot and buttons for each state, and the dots lined up in one column.
 - In the app's light theme, every word is still readable.

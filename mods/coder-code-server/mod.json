@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "version": "1.2.0",
+  "title": "Coder: Code Server here",
+  "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" }
+}

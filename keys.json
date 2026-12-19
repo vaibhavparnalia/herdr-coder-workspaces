@@ -1,4 +1,7 @@
 {
-  "global": { "cmd-shift-c": "mod.open:coder" },
+  "global": {
+    "cmd-shift-c": "mod.open:coder",
+    "cmd-alt-e": "mod.open:coder-code-server"
+  },
   "mod:coder": { "escape": "coder.close" }
 }

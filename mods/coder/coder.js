@@ -15,6 +15,11 @@ import {
   stopArgs,
   extendArgs,
   vscodeArgs,
+  openAppArgs,
+  appLinkArgs,
+  readAppLink,
+  machineTargetOf,
+  KEY_BUDGET_MS,
   updateArgs,
   pickForwardSpace,
   freshId,
@@ -33,11 +38,13 @@ import {
  * rejects (the program cannot start, or it was stopped at its 30 s limit), `code` is null,
  * `rejected` is true, and `stderr` holds the rejection's message, so that `lastLine(stderr)`
  * is the reason in every case.
+ *
+ * `timeout`, in milliseconds, is the limit for this one call; without it the limit is exec's own 30 s.
  */
-export async function runCoder(argv) {
+export async function runCoder(argv, { timeout } = {}) {
   let result;
   try {
-    result = await exec("coder", argv);
+    result = await (limited(timeout) ? exec("coder", argv, { timeout }) : exec("coder", argv));
   } catch (error) {
     const rejectMessage = String(error?.message ?? error);
     return {
@@ -54,15 +61,21 @@ export async function runCoder(argv) {
   return { ok: problem === null, code, stdout, stderr, problem };
 }
 
+const reasonOf = (error) => String(error?.message ?? error);
+
+// A time limit worth passing on: a positive number of milliseconds.
+const limited = (timeout) => typeof timeout === "number" && timeout > 0;
+
 // A failed command, as the panel reads it: which kind of problem, and the reason in one line.
 const failure = (result) => ({ ok: false, problem: result.problem, message: lastLine(result.stderr) });
 
 /**
  * The person's workspaces: `{ ok: true, workspaces }`, or `{ ok: false, problem, message }`.
  * `now` is what time it is, for reading deadlines (the real clock unless a test says otherwise).
+ * `timeout` is this call's own limit, in ms.
  */
-export async function listWorkspaces(now = new Date()) {
-  const result = await runCoder(listArgs());
+export async function listWorkspaces(now = new Date(), { timeout } = {}) {
+  const result = await runCoder(listArgs(), { timeout });
   if (!result.ok) return failure(result);
   let json;
   try {
@@ -93,18 +106,60 @@ export async function whoami() {
 
 /**
  * Opens a web link in the default browser, on this computer.
- * Resolves `{ ok: true }`, or `{ ok: false, message }` with the reason.
+ * Resolves `{ ok: true }`, or `{ ok: false, message }` with the reason, marked `tooLong` when
+ * the opener was stopped at its limit (`timeout`, in ms; exec's own 30 s without it).
  */
-export async function openUrl(url) {
+export async function openUrl(url, { timeout } = {}) {
   const open = openArgs(window().platform, url);
   if (!open) return { ok: false, message: "That isn't a web link." };
   try {
-    const result = await exec(open.cmd, open.args);
+    const result = await (limited(timeout) ? exec(open.cmd, open.args, { timeout }) : exec(open.cmd, open.args));
     if (result.code === 0) return { ok: true };
     return { ok: false, message: lastLine(result.stderr) || `${open.cmd} exited ${result.code}` };
   } catch (error) {
-    return { ok: false, message: String(error?.message ?? error) };
+    const message = String(error?.message ?? error);
+    return classifyProblem({ rejected: true, rejectMessage: message }) === "timeout" ? { ok: false, message, tooLong: true } : { ok: false, message };
   }
+}
+
+// ---- The Code Server key (what one press asks, each call under its own limit)
+
+// `hc` takes no limit of its own, so its answer races a sleep of that length, run on this
+// computer. Should the sleep not start, there is no limit, and hc's own answer still counts.
+function within(ms, work) {
+  const limit = exec("sleep", [String(ms / 1000)]).then(
+    () => ({ tooLong: true }),
+    () => new Promise(() => {}),
+  );
+  return Promise.race([work, limit]);
+}
+
+/**
+ * The ssh target herdr-core reaches a machine by: `{ ok: true, target }`, where `target` is null
+ * for a machine it can't name, one reached through another, or a temporary one. Or
+ * `{ ok: false, problem, message }`, `problem` being `timeout` or `other`. Never throws.
+ */
+export async function machineTarget(machine) {
+  let result;
+  try {
+    result = await within(KEY_BUDGET_MS.machines, hc(["machine", "ls", "--json"]));
+  } catch (error) {
+    return { ok: false, problem: "other", message: reasonOf(error) };
+  }
+  if (result.tooLong) {
+    return { ok: false, problem: "timeout", message: `herdr-core took longer than ${KEY_BUDGET_MS.machines / 1000} s to list its machines.` };
+  }
+  if (result.code !== 0) return { ok: false, problem: "other", message: lastLine(result.stderr) || lastLine(result.stdout) || "herdr-core could not list its machines." };
+  return { ok: true, target: machineTargetOf(result.stdout, machine) };
+}
+
+/**
+ * Code Server's address, asked of Coder without opening anything: `{ link }`, `{ noLink: true }`
+ * when this Coder tool can't give one, or `{ problem, message }` (model.js, `readAppLink`).
+ */
+export async function appLink(ref, slug) {
+  const result = await runCoder(appLinkArgs(ref, slug), { timeout: KEY_BUDGET_MS.link });
+  return readAppLink({ rejected: result.rejected === true, rejectMessage: result.stderr, code: result.code, stdout: result.stdout, stderr: result.stderr });
 }
 
 // ---- Acting on a workspace
@@ -112,8 +167,8 @@ export async function openUrl(url) {
 // Runs a command that changes a workspace, and says how it ended: `{ ok: true }`, `{ pending: true }`
 // when exec stopped waiting at its 30 s limit (the command may still be working: the workspace's own
 // build will say, FR-017), or `{ error }` with the reason. Never throws.
-async function perform(argv) {
-  const result = await runCoder(argv);
+async function perform(argv, options) {
+  const result = await runCoder(argv, options);
   if (result.ok) return { ok: true };
   if (result.problem === "timeout") return { pending: true };
   return { error: lastLine(result.stderr) || "The command failed without saying why." };
@@ -142,14 +197,24 @@ export const extend = (ref, minutes) =>
 export const openVscode = (ref) => performOnce(vscodeArgs(ref), "Coder took longer than 30 s to open VS Code.");
 
 /**
+ * Opens a running workspace's Code Server in the browser, by its app's slug. Coder picks the page,
+ * so no folder is chosen. Like VS Code, nothing later shows whether it opened, so a call that
+ * outlasts its limit is an error that says so, marked `tooLong`.
+ */
+export async function openCodeServer(ref, slug, { timeout } = {}) {
+  const outcome = await perform(openAppArgs(ref, slug), { timeout });
+  if (!outcome.pending) return outcome;
+  const seconds = limited(timeout) ? Math.round(timeout / 1000) : 30;
+  return { error: `Coder took longer than ${seconds} s to open Code Server.`, tooLong: true };
+}
+
+/**
  * Moves a workspace to its template's new version. It waits for the stop and the start, so a
  * command that outlasts exec's limit is pending, as for Stop: the builds will say.
  */
 export const update = (ref) => perform(updateArgs(ref));
 
 // ---- Port forwards (research.md R2, step zero S2)
-
-const reasonOf = (error) => String(error?.message ?? error);
 
 /**
  * Starts a forward as a background terminal on this computer, adopted as a tab of a local space.
