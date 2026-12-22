@@ -47,7 +47,6 @@ import {
   focusForward,
   forwardFailure,
   listWorkspaces,
-  openCodeServer,
   openUrl,
   openVscode,
   removeTerminal,
@@ -60,7 +59,7 @@ import {
   update,
   whoami,
 } from "./coder.js";
-import { pressKey } from "./key.js";
+import { openFromRow, pressKey } from "./key.js";
 import { header, panelBody } from "./ui.js";
 
 // Wide enough for the fullest row's seven buttons on one line: they need 435 px, and a row's
@@ -579,10 +578,11 @@ export default class Coder extends View {
     } else if (kind === "vscode") {
       call = () => openVscode(ws.ref);
     } else if (kind === "codeserver") {
-      // The row offers this only with exactly one Code Server app; Coder opens it, with no folder.
+      // The row offers this only with exactly one Code Server app. It opens in the folder of the
+      // pane under the panel when that pane is on this workspace, and otherwise with no folder.
       const slug = ws.codeServers?.[0]?.slug;
       if (!slug) return;
-      call = () => openCodeServer(ws.ref, slug);
+      call = () => openFromRow({ ref: ws.ref, slug, name: ws.name });
     } else {
       call = () => BUILD_ACTIONS[kind](ws.ref);
     }

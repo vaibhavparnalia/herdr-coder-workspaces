@@ -1,6 +1,6 @@
 # Coder workspaces for the Herdr app
 
-A mod for the [Herdr](https://herdr.dev) desktop app that lists your [Coder](https://coder.com) workspaces and lets you work on them from the keyboard, without opening the Coder dashboard. Press **Cmd+Shift+C** anywhere in the app: a small window opens with every workspace and its state, and **Esc** closes it. Press **Cmd+Alt+E** in a pane on a workspace, and its Code Server opens in your browser, in that pane's folder.
+A mod for the [Herdr](https://herdr.dev) desktop app that lists your [Coder](https://coder.com) workspaces and lets you work on them from the keyboard, without opening the Coder dashboard. Press **Cmd+Shift+C** anywhere in the app: a small window opens with every workspace and its state, and **Esc** closes it. A **Coder** button at the bottom of the window and "Coder workspaces" in the command palette open it too. Press **Cmd+Alt+E** in a pane on a workspace, and its Code Server opens in your browser, in that pane's folder.
 
 ![Coder workspaces in the Herdr app](preview.png)
 
@@ -15,7 +15,7 @@ For each workspace the window shows its state (running, starting, stopping, stop
 | `S` | **Start** | stopped, failed or canceled |
 | `X` | **Stop** (asks first) | running |
 | `V` | **VS Code**, connected to the workspace | running |
-| `C` | **Code Server** in the browser, with no folder | running, with exactly one Code Server app |
+| `C` | **Code Server** in the browser, in the focused pane's folder when that pane is on this workspace, otherwise with no folder | running, with exactly one Code Server app |
 | `E` | **+1h**: the automatic stop moves one hour later, never earlier, and never past the template's limit | running with an automatic stop, and room to move it |
 | `P` | **Port…**: forward a port to this computer (asks which: `3000`, or `8080:3000` for local:workspace) | running |
 | `U` | **Update** to the template's new version (asks first on a running workspace, because it restarts) | outdated |
@@ -28,6 +28,19 @@ For each workspace the window shows its state (running, starting, stopping, stop
 Every button shows its key, and a click does exactly what the key does. A workspace with an action under way shows what is happening (`Starting…`, `Stopping…`, `Updating…`) and no buttons until it settles or fails. When Coder can't be reached, isn't signed in, or isn't installed, the window says so in plain words and what to do next, and keeps the last list on screen, dimmed, when it has one.
 
 Port forwards run as a tab in a space on this computer (one named "Coder" if you have it, otherwise your first), started in the background without moving your view. The row shows a port badge for each, with its port (`3000`); selecting it brings the tab into view, and closing the tab ends the forward.
+
+## A button and a palette entry
+
+Two more ways to open the panel, for when the key isn't at hand. Both do exactly what Cmd+Shift+C does: open the panel, or close it when it is open.
+
+**The Coder button** sits in a thin strip at the bottom of the window: the Coder mark and "Coder". Rest the pointer on it and it says "Coder workspaces (Cmd+Shift+C)". It comes from a folder of its own, `mods/coder-button`, and it runs no program: it shows nothing about your workspaces and does nothing until you click.
+
+- **It shows on a layout of your own.** The app adds the strip to a layout that is yours, and not to the layouts it ships with (`main` and the others it brings). If you have never changed your layout, you are on a shipped one and see no strip: use the palette, or make the layout yours first (clone it, for example `herdr-app do layout.clone '{"name":"main","as":"mine"}'`).
+- **It starts as a row of its own**, across the bottom, because that is the only place the app lets a mod dock itself at the bottom. **To put it in a row you already have**, such as a status row, move its block there: in your layout's file under `~/.config/herdr-app/layouts/`, take the block `{ "type": "block", "content": { "mod": "coder-button" }, … }` out of the end of the layout and put it among the `children` of the row you want, with `"size": { "px": 78 }` so that it is as wide as its button. Or ask your Herdr agent to move the `coder-button` block into that row. The layout keeps it there.
+- **To hide it**, hide its block as you would any other in your layout, with the layout's own switches or `herdr-app do layout.hide '{"id":"<the block's id>"}'`; the id is in your layout's file under `~/.config/herdr-app/layouts/`, on the block whose mod is `coder-button`. `layout.show` brings it back. The key and the palette entry work with it hidden.
+- **If the Coder mod isn't there**, a click opens nothing and one notice says so: "Can't open Coder. The Coder mod isn't installed beside this one. Install mods/coder again."
+
+**"Coder workspaces" in the command palette.** Open the palette and type "coder", "workspace", "dashboard", "code server" or "vscode". This works on every layout, the shipped ones included, and without the button's folder.
 
 ## Code Server in the pane's folder
 
@@ -76,11 +89,11 @@ Three ways. Whichever you use, the mod runs programs on your computer (it lists 
    Read ~/.config/herdr-app/AGENTS.md, then add this mod: herdr.dev/mods/vaibhavparnalia/herdr-coder-workspaces
    ```
 
-   The agent tells you that the mod runs programs, then copies both folders, `mods/coder` into `~/.config/herdr-app/mods/coder` and `mods/coder-code-server` into `~/.config/herdr-app/mods/coder-code-server`, merges `keys.json` into your keys, and runs `herdr-app check` on each.
+   The agent tells you that the mod runs programs, then copies the three folders, `mods/coder` into `~/.config/herdr-app/mods/coder`, `mods/coder-code-server` into `~/.config/herdr-app/mods/coder-code-server` and `mods/coder-button` into `~/.config/herdr-app/mods/coder-button`, merges `keys.json` into your keys, and runs `herdr-app check` on each.
 
-2. **Through a mod manager** that lists mods with the `herdr-mod` topic: find the mod in its marketplace, review it (it flags that the mod runs programs), and install. The manager can then show when an update is out. Check afterwards that `~/.config/herdr-app/mods/` has both `coder` and `coder-code-server`: a manager that brings only `coder` gives you the panel, and Cmd+Alt+E does nothing until you copy the second folder by hand.
+2. **Through a mod manager** that lists mods with the `herdr-mod` topic: find the mod in its marketplace, review it (it flags that the mod runs programs), and install. The manager can then show when an update is out. Check afterwards that `~/.config/herdr-app/mods/` has `coder`, `coder-code-server` and `coder-button`: a manager that brings only `coder` gives you the panel and its palette entry; Cmd+Alt+E does nothing until you copy the second folder by hand, and there is no button until you copy the third.
 
-3. **By hand**: copy `mods/coder` from this repository to `~/.config/herdr-app/mods/coder` and `mods/coder-code-server` to `~/.config/herdr-app/mods/coder-code-server`, and merge `keys.json` into `~/.config/herdr-app/keys.json`, keeping what is already there:
+3. **By hand**: copy `mods/coder` from this repository to `~/.config/herdr-app/mods/coder`, `mods/coder-code-server` to `~/.config/herdr-app/mods/coder-code-server` and `mods/coder-button` to `~/.config/herdr-app/mods/coder-button`, and merge `keys.json` into `~/.config/herdr-app/keys.json`, keeping what is already there:
 
    ```json
    {
@@ -92,28 +105,33 @@ Three ways. Whichever you use, the mod runs programs on your computer (it lists 
    }
    ```
 
-   If `cmd-shift-c` or `cmd-alt-e` is already yours, pick another chord for it. Then check both folders:
+   If `cmd-shift-c` or `cmd-alt-e` is already yours, pick another chord for it. Then check the folders:
 
    ```sh
    herdr-app check ~/.config/herdr-app/mods/coder
    herdr-app check ~/.config/herdr-app/mods/coder-code-server
+   herdr-app check ~/.config/herdr-app/mods/coder-button
    ```
+
+   The button's folder is optional: leave it out and everything else works.
 
 ## The folders must keep their names
 
-The keys (`mod.open:coder`, `mod:coder`, `mod.open:coder-code-server`), the `coder.close` command and the icon paths all use the names `coder` and `coder-code-server`, and the second folder looks for the first by its name. So the folders have to be `~/.config/herdr-app/mods/coder` and `~/.config/herdr-app/mods/coder-code-server`.
+The keys (`mod.open:coder`, `mod:coder`, `mod.open:coder-code-server`), the `coder.close` command and the icon paths all use the names `coder` and `coder-code-server`, and the second folder looks for the first by its name. The button's folder is `coder-button`: it draws its icon from `mods/coder-button/coder.svg` and opens the mod named `coder`. So the folders have to be `~/.config/herdr-app/mods/coder`, `~/.config/herdr-app/mods/coder-code-server` and `~/.config/herdr-app/mods/coder-button`.
 
-Why two: a key can only open a mod by its name, so Cmd+Alt+E needs a mod of its own to open. `coder-code-server` is that mod. It hands the press to the Coder mod and closes.
+Why three: a key can only open a mod by its name, so Cmd+Alt+E needs a mod of its own to open. `coder-code-server` is that mod. It hands the press to the Coder mod and closes. And a strip that stays in the window has to be a mod of its own, because a copy of `coder` placed in a layout is the panel itself. `coder-button` is that strip.
 
-If you already have another mod named `coder` or `coder-code-server`, move it aside first: an agent that finds the name taken installs the new copy under another name, which doesn't work, and a mod manager refuses to install.
+If you already have another mod named `coder`, `coder-code-server` or `coder-button`, move it aside first: an agent that finds the name taken installs the new copy under another name, which doesn't work, and a mod manager refuses to install.
 
 ## Updating
 
 Watch this repository's releases on GitHub (Watch → Custom → Releases). Each release's notes say what changed, whether the key bindings changed, and whether the mod runs anything new.
 
-Then ask your agent to update it: replace `~/.config/herdr-app/mods/coder` and `~/.config/herdr-app/mods/coder-code-server` with the release's two folders, rather than adding second copies; merge `keys.json` again only if the notes say it changed; and run `herdr-app check` on each folder. Each folder's `mod.json` says which version you have, and the two always match.
+Then ask your agent to update it: replace `~/.config/herdr-app/mods/coder`, `~/.config/herdr-app/mods/coder-code-server` and `~/.config/herdr-app/mods/coder-button` with the release's three folders, rather than adding second copies; merge `keys.json` again only if the notes say it changed; and run `herdr-app check` on each folder. Each folder's `mod.json` says which version you have, and the three always match.
 
 Coming from 1.1.0 or earlier, `coder-code-server` is new: copy it in, and merge `keys.json` for its key. If only one of the two is updated, the panel still works. Cmd+Alt+E then either does nothing (the second folder isn't there) or says that the Coder mod is older than 1.2.0 (the first wasn't replaced).
+
+Coming from 1.2.0 or earlier, `coder-button` is new: copy it in for the button, or leave it out. Nothing else needs it.
 
 A mod manager updates the copies it installed, in place.
 
@@ -142,7 +160,9 @@ Workspaces are always named `<owner>/<name>`. A workspace whose owner or name br
 
 The `coder-code-server` folder runs no program. It reads one file, `~/.config/herdr-app/mods/coder/mod.json`, to see that the Coder mod is there and is 1.2.0 or later.
 
-Not checked: a Code Server app that isn't on an address of its own (a path under your deployment's address), and a mod manager's install of the two folders.
+The `coder-button` folder runs no program either, and reads no workspace. A click reads the same one file, to see that the Coder mod is there, and asks the app to open it.
+
+Not checked: a Code Server app that isn't on an address of its own (a path under your deployment's address), and a mod manager's install of the three folders.
 
 ## What it never does
 
@@ -157,10 +177,12 @@ Not checked: a Code Server app that isn't on an address of its own (a path under
 ## Remove
 
 ```sh
-rm -r ~/.config/herdr-app/mods/coder ~/.config/herdr-app/mods/coder-code-server
+rm -r ~/.config/herdr-app/mods/coder ~/.config/herdr-app/mods/coder-code-server ~/.config/herdr-app/mods/coder-button
 ```
 
 and delete the three lines above from `~/.config/herdr-app/keys.json`.
+
+If the button's strip was showing, hide or delete its block in your layout as well (see "A button and a palette entry"): the app keeps the block after `~/.config/herdr-app/mods/coder-button` is gone, and says that the mod is missing.
 
 ## Security
 

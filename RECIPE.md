@@ -1,10 +1,10 @@
 # Coder workspaces
 
-A small window that opens with Cmd+Shift+C anywhere in the Herdr app and lists your Coder workspaces, drawn the way Coder's own dashboard draws them: one row each, with its state as a colored dot and word, its template, when it will stop by itself and the ports forwarded to it. From the keyboard you start, stop, extend, update, forward a port to, or open VS Code or Code Server on the highlighted workspace, and Esc closes the window. A second key, Cmd+Alt+E, pressed in a pane on a workspace, opens its Code Server in the browser in that pane's folder. This is an independent, community-made mod. It isn't made by, affiliated with, or endorsed by Coder.
+A small window that opens with Cmd+Shift+C anywhere in the Herdr app and lists your Coder workspaces, drawn the way Coder's own dashboard draws them: one row each, with its state as a colored dot and word, its template, when it will stop by itself and the ports forwarded to it. From the keyboard you start, stop, extend, update, forward a port to, or open VS Code or Code Server on the highlighted workspace, and Esc closes the window. A second key, Cmd+Alt+E, pressed in a pane on a workspace, opens its Code Server in the browser in that pane's folder. A small Coder button at the bottom of the app's window, and "Coder workspaces" in the command palette, open the same window for someone who doesn't know the key. This is an independent, community-made mod. It isn't made by, affiliated with, or endorsed by Coder.
 
 ![Coder workspaces](preview.png)
 
-This file is the brief: another agent with an empty folder can build the mod from it. The files beside it (`mods/coder/`, `mods/coder-code-server/` and `keys.json`) are one build of the brief. If they don't work on your Herdr, build the mod again from what follows.
+This file is the brief: another agent with an empty folder can build the mod from it. The files beside it (`mods/coder/`, `mods/coder-code-server/`, `mods/coder-button/` and `keys.json`) are one build of the brief. If they don't work on your Herdr, build the mod again from what follows.
 
 ## What you see
 
@@ -74,7 +74,11 @@ When what was typed can't be used, `Enter a port (3000) or local:workspace (8080
   When a problem comes with an earlier list, the list stays under it, at half opacity and with no buttons.
 - **No workspaces**: centered, a 32 px neutral tile with the mark, `No workspaces yet.` in 13 px `muted`, and `Open the dashboard ↗`.
 
+**The button.** A strip 28 px tall across the bottom of the app's window, filled with `chrome`. At its left, one control: the mod's mark (`coder.svg`, 14 px, in the text color) and `Coder` in the small interface text, `muted`. Under the pointer it gets `hover` behind it and `foreground` text, a pointer cursor, and the tooltip `Coder workspaces (Cmd+Shift+C)`. A screen reader hears `Open Coder workspaces`. It shows nothing else: no count, no state, nothing that moves.
+
 ## How it behaves
+
+**The button and the palette.** A click on the button, or choosing `Coder workspaces` in the command palette, does what Cmd+Shift+C does: the window opens, or closes when it is open. The button first looks for the Coder mod; when it isn't there, it opens nothing and posts `Can't open Coder`, `The Coder mod isn't installed beside this one. Install mods/coder again.` (error). The strip does nothing by itself: it runs no program, sets no timer and reads nothing until it is clicked.
 
 **States.** Rows are ordered by state, then by name ignoring case: running and starting first; then queued, stopping, canceling and deleting; then stopped, canceled and failed.
 
@@ -97,7 +101,7 @@ Update is offered only when the workspace is outdated, +1h only when it can move
 **Actions.** Each runs on exactly the selected workspace, named `<owner>/<name>`. A workspace whose owner or name breaks Coder's own rule for names (`^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$`) is left out of the list, so no name can reach `coder` as an option.
 - *Start* does not wait for the build. *Stop* asks `Stop <name>? Anything running in it ends.` and *Update* on a running workspace asks `Update <name>? It restarts on the new version.`; Enter confirms. Update on a stopped workspace doesn't ask.
 - *+1h* moves the automatic stop one hour later, never past the template's limit: if the limit cuts it short, the row says `Extended to the template's limit (stops in …).` It is offered only when the new stop time is later and at least 30 minutes away. It never shortens the day.
-- *VS Code* opens VS Code connected to the workspace. *Code Server* opens the workspace's Code Server app in the browser, with no folder. *Open* and *Log* open the workspace's page, or the failed build's log, in the browser; only `http` and `https` links are ever opened.
+- *VS Code* opens VS Code connected to the workspace. *Code Server* opens the workspace's Code Server app in the browser: in the focused pane's folder when that pane is on the row's workspace (the key's steps 1 to 4, 6 and 7 below; the pane is on the row's workspace when step 4's name is the row's; it posts no notice), and otherwise with no folder. *Open* and *Log* open the workspace's page, or the failed build's log, in the browser; only `http` and `https` links are ever opened.
 - *Port…* opens the port box. `3000` forwards local 3000 to workspace 3000, and `8080:3000` forwards local 8080 to workspace 3000. Each side is a whole number from 1 to 65535.
 
 **While an action is under way** the row shows its word at once (`Starting…`, `Stopping…`, `Updating…`) with the elapsed time, and no buttons. Its dot looks like the build it started: pending and pulsing for Start and Update, inactive and pulsing for Stop. It settles when the workspace's own state says so. When it ends, a notification says `<name> is running`, `<name> stopped` or `<name> updated`, or `Couldn't start <name>` (and likewise for stop and update) with the reason. After 90 s with no change the row says `No change yet.` with `Check the dashboard ↗`. A failure's reason stays under the row until dismissed.
@@ -142,9 +146,9 @@ If step 6 finds that this Coder has no such flag, or prints something that isn't
 
 ## Built from
 
-**Two folders**, because a key can only open a mod by its name (`mod.open:<name>`, with nothing passed along), and the name `coder` already means "open or close the window". So the second key has a second mod to open, `coder-code-server`, which does one thing: it hands the press to the Coder mod. All the rules stay in `mods/coder`.
+**Three folders.** A key can only open a mod by its name (`mod.open:<name>`, with nothing passed along), and the name `coder` already means "open or close the window". So the second key has a second mod to open, `coder-code-server`, which does one thing: it hands the press to the Coder mod. And a copy of `coder` that a layout shows is the window's content itself, so the strip with the button is a third mod, `coder-button`. All the rules stay in `mods/coder`, and it works without the other two.
 
-**`mods/coder/mod.json`:** `{ "place": "none", "version": "<the release>", "title": "Coder", "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" } }`. One mod, three roles, told apart by `props()`:
+**`mods/coder/mod.json`:** `{ "place": "none", "version": "<the release>", "title": "Coder", "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" }, "palette": [{ "title": "Coder workspaces", "command": "mod.open", "args": { "name": "coder" }, "words": "coder workspace dashboard code server vscode" }] }`. The `palette` entry is an app command with its arguments, so it needs no copy of the mod on show and is found on every layout. One mod, three roles, told apart by `props()`:
 - *The launcher*, an overlay copy with no `role`: the 2×2 frameless popup that the shortcut `mod.open:coder` opens. It either closes the window named in the shared key `coder.window`, or opens the window with `openOverlay({ mod: "coder", props: { role: "panel" }, kind: "window", key: "coder", keep: true, width: 480 })`. It then closes itself with `closeOverlay`.
 - *The panel*, `role: "panel"`, or any copy that isn't an overlay: the window.
 - *One press of the Code Server key*, `role: "code-server"`: it draws nothing, runs the press above, posts its notice and closes itself, whatever happened.
@@ -157,6 +161,12 @@ An overlay copy with any other role closes itself at once.
 - otherwise it calls `openOverlay({ mod: "coder", props: { role: "code-server" }, kind: "window", width: 2, height: 2, frame: "none", at: { x: 0, y: 0 } })`, with no `key` and no `keep`.
 
 It then closes itself. That rule is in its own `model.js`, which imports nothing.
+
+**`mods/coder-button/`:** four files: `mod.json`, `main.js`, `model.js` and `coder.svg` (the same mark as `mods/coder/icons/coder.svg`). `mod.json` is `{ "place": "bottom", "size": 28, "version": "<the same release>", "title": "Coder button" }`, with no overlay. `place` makes the app dock one copy, a block 28 px tall across the window, into the layout on show. `main.js` draws the strip and, on a click, reads `<appHome()>/mods/coder/mod.json` with `readTextFile`:
+- when the file is missing, can't be read or isn't a JSON object, it posts the notice above with `notify`;
+- otherwise it calls `run("mod.open", { name: "coder" })`, whatever the Coder mod's version, since every version has the window.
+
+A click never throws. The rule and the words are in `model.js`, which imports nothing. The folder never calls `exec`, `hc`, `openOverlay` or a timer.
 
 **`keys.json`:** `{ "global": { "cmd-shift-c": "mod.open:coder", "cmd-alt-e": "mod.open:coder-code-server" }, "mod:coder": { "escape": "coder.close" } }`.
 
@@ -211,7 +221,11 @@ It then closes itself. That rule is in its own `model.js`, which imports nothing
 - **`exec` is limited to 30 s and 8 MiB of output.** A command that takes longer ends as `pending`, not as a failure: the workspace's own build says how it went. Start, Stop and Update never wait for the build.
 - **Port forwards run on this computer**, through herdr-core, with `--disable-autostart`, so a forward can never start a stopped workspace. They are never given `--on`, so no command runs on another machine.
 - **`hc run` starts a template instead of a program** when its first word names one. That is why the forward runs `/usr/bin/env coder …` and not a bare `coder`: a person's `hc` template called `coder` must never take its place.
-- **The folder names are wired in**: `coder` into the keys (`mod.open:coder`, `mod:coder`), the `coder.close` command and the icon paths (`mods/coder/icons/...`), and into the second folder, which opens the mod `coder` and reads `mods/coder/mod.json`; `coder-code-server` into its key. A copy under another name won't work.
+- **The folder names are wired in**: `coder` into the keys (`mod.open:coder`, `mod:coder`), the `coder.close` command and the icon paths (`mods/coder/icons/...`), and into the second folder, which opens the mod `coder` and reads `mods/coder/mod.json`; `coder-code-server` into its key; `coder-button` into its icon's path (`mods/coder-button/coder.svg`). A copy under another name won't work.
+- **`place` docks only into a layout of their own.** Seen on Herdr 0.1.20: with a layout the app ships (`main` and the others it brings) on show, a new folder with `"place": "bottom"` is not docked, not even after a restart. As soon as a layout that is the person's own is shown (a clone is enough), the app adds a block for it, full width and 28 px tall, with an id the app makes up; several such strips stack. That is why the palette entry exists: it is the way in on a shipped layout.
+- **`"place": "bottom"` is always a new full-width row** at the end of the layout, never a place inside a row that is already there. A person with a status row will want the button in it: the block can be moved among that row's children, 78 px wide, and the strip is drawn to look right there too (it fills its block with `chrome` and keeps its button at the left). Say so where you tell the person about the button.
+- **A docked block outlives its folder.** `layout.hide` and `layout.show` with the block's id hide and show the strip. Deleting the folder leaves the block in the layout, and `herdr-app status` then reports an error for it: tell the person to hide or delete the block when they remove the mod.
+- **A docked copy gets no props** (`props()` is null), and nothing tells it which layout it is in. The strip needs neither.
 - **An overlay size of 1 or less is a share of the app's window**, so `width: 1, height: 1` is an overlay over the whole window. Invisible, it takes every click, and the app looks frozen. The smallest overlay is 2 by 2, and none of the small ones is kept (`keep`) or given a `key`, so the app never opens one again by itself.
 - **A popup closes on a click beside it, and its calls are cancelled.** So the copy that does a press's work is a `window`, which also takes no keyboard: the person's pane keeps the focus while the press runs.
 - **`openOverlay` for a mod that isn't installed doesn't throw.** It leaves an empty overlay, with the error only in `herdr-app status`. Look for the other mod's `mod.json` before opening it.
@@ -222,7 +236,7 @@ It then closes itself. That rule is in its own `model.js`, which imports nothing
 - **Escape arrives twice**: once at the mod's key handler and once as the `coder.close` command. A press that has cancelled a question must not also close the window; ignore the second delivery for about 200 ms.
 - **Focus.** Calling `focus()` in `init` alone doesn't give the window the keyboard, because the element isn't drawn yet. Ask again about 250 ms later.
 - **Never act on a key with a modifier**, and never run a command through a shell. A workspace name is data, not a command.
-- **Nothing is stored or sent**: no token, no web API, and no file read or written but the Coder mod's own `mod.json`, which the second folder reads. Use only `theme()` colors, or tints of them, and only the mod's own icons. Template icons would have to be fetched from the deployment, so every template gets the two-letter avatar instead.
+- **Nothing is stored or sent**: no token, no web API, and no file read or written but the Coder mod's own `mod.json`, which the second and third folders read. Use only `theme()` colors, or tints of them, and only the mod's own icons. Template icons would have to be fetched from the deployment, so every template gets the two-letter avatar instead.
 - **Animate natively.** The pulse is `.loop("opacity", { from: 0.35, to: 1, period: 1200 })` and the spinners are `svg(…).spin(900)`. Never use a timer that redraws: every redraw repaints the whole app window.
 - **The mod's engine has no `Intl`**, so the avatar counts code points, not graphemes.
 - **Some theme colors already have an alpha** (`border`, `hover`, `selected`). A tint scales the alpha they have; it doesn't add a second one.
@@ -230,10 +244,13 @@ It then closes itself. That rule is in its own `model.js`, which imports nothing
 
 ## Done when
 
-- `herdr-app check` passes on each of the two folders.
+- `herdr-app check` passes on each of the three folders.
+- On a layout of the person's own, the strip is at the bottom of the window with the mark and `Coder`; a click opens the window and a second click closes it. With no pane open and the window closed, the strip starts no program.
+- `Coder workspaces` is found in the command palette on a shipped layout, with `mods/coder-button` absent, and opens the window.
+- With `mods/coder-button` absent, everything else here still holds.
 - Cmd+Alt+E in a pane on a running workspace opens Code Server in the browser in that pane's folder, a folder with a space in its name included, and no overlay is left open (`herdr-app status`).
 - Cmd+Alt+E in a pane on this computer says `This pane is on this computer.` and opens nothing.
-- `C` on a running workspace's row opens Code Server with no folder.
+- `C` on a running workspace's row opens Code Server: in the focused pane's folder when that pane is on that workspace, with no folder when the focus is anywhere else.
 - Cmd+Shift+C opens the window, and Esc closes it.
 - The list matches `coder list` for the person's own workspaces, with the right word, dot and buttons for each state, and the dots lined up in one column.
 - In the app's light theme, every word is still readable.
